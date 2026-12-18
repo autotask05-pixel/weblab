@@ -190,6 +190,21 @@
     }
 
     .roster-meta { font-size: 0.85rem; color: var(--muted); }
+    .roster-controls { margin-bottom: 16px; }
+    .roster-controls select { margin-bottom: 8px; }
+    .mode-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .mode-summary span {
+      background: #f1f5f9;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      color: #334155;
+    }
     .mode-tag {
       font-size: 0.75rem;
       font-weight: 600;
@@ -212,28 +227,28 @@
 
   <header class="topbar">
     <h1>Course Enrollment Portal</h1>
-    <span class="badge" id="enrollmentCount">0 Enrolled</span>
+    <span class="badge" id="enrollmentCount" aria-live="polite">Loading...</span>
   </header>
 
   <main class="layout">
     <section class="card">
       <h2>Register for a Course</h2>
-      <div id="statusBox" class="status-box"></div>
+      <div id="statusBox" class="status-box" role="status" aria-live="polite"></div>
 
       <form id="enrollForm" class="form-grid" novalidate>
         <div>
           <label for="full_name">Full Name *</label>
-          <input type="text" id="full_name" name="full_name" required placeholder="e.g. Aarav Rao" />
+          <input type="text" id="full_name" name="full_name" required maxlength="120" placeholder="e.g. Aarav Rao" />
         </div>
 
         <div>
           <label for="email">Email Address *</label>
-          <input type="email" id="email" name="email" required placeholder="you@example.com" />
+          <input type="email" id="email" name="email" required maxlength="160" placeholder="you@example.com" />
         </div>
 
         <div>
           <label for="phone">Phone Number *</label>
-          <input type="tel" id="phone" name="phone" required placeholder="+91 98765 43210" />
+          <input type="tel" id="phone" name="phone" required maxlength="25" placeholder="+91 98765 43210" />
         </div>
 
         <div>
@@ -277,7 +292,7 @@
 
         <div class="full-width">
           <label for="notes">Additional Notes</label>
-          <textarea id="notes" name="notes" placeholder="Any prerequisites, goals, or questions..."></textarea>
+          <textarea id="notes" name="notes" maxlength="2000" placeholder="Any prerequisites, goals, or questions..."></textarea>
         </div>
 
         <div class="full-width actions">
@@ -289,6 +304,24 @@
 
     <aside class="card">
       <h2>Recent Enrollments</h2>
+      <div class="mode-summary" aria-label="Enrollments by delivery mode">
+        <span>Online <strong id="onlineCount">—</strong></span>
+        <span>In-Person <strong id="inPersonCount">—</strong></span>
+        <span>Hybrid <strong id="hybridCount">—</strong></span>
+      </div>
+
+      <div class="roster-controls">
+        <label for="courseFilter">Filter by course</label>
+        <select id="courseFilter">
+          <option value="">All courses</option>
+          <option value="Full-Stack Web Development">Full-Stack Web Development</option>
+          <option value="Computer Networks & Security">Computer Networks &amp; Security</option>
+          <option value="Database Systems & SQL">Database Systems &amp; SQL</option>
+          <option value="Systems Programming in Rust">Systems Programming in Rust</option>
+        </select>
+        <p id="resultCount" class="roster-meta" aria-live="polite"></p>
+      </div>
+
       <div id="rosterList" class="roster-list">
         <p class="roster-meta">Loading enrollments...</p>
       </div>
@@ -302,6 +335,9 @@
       const $btn = $('#submitBtn');
       const $roster = $('#rosterList');
       const $count = $('#enrollmentCount');
+      const $filter = $('#courseFilter');
+      const $resultCount = $('#resultCount');
+      let latestRequest = 0;
 
       function showStatus(msg, type) {
         $status.removeClass('success error').addClass(type).text(msg).fadeIn(150);
@@ -312,14 +348,29 @@
       }
 
       function loadEnrollments() {
-        $.getJSON('api.php')
+        // Ignore a response from an older filter request.
+        const request = ++latestRequest;
+        $resultCount.text('Loading enrollments...');
+        $roster.empty();
+
+        $.getJSON('api.php', { course: $filter.val() })
           .done(function (res) {
-            if (!res.ok) return;
+            if (request !== latestRequest) return;
             const rows = res.data || [];
-            $count.text(rows.length + ' Enrolled');
+            $count.text(res.total + ' Enrolled');
+            $resultCount.text('Showing ' + rows.length + ' of ' + res.matched + ' enrollments');
+
+            // PHP calculates these totals using the MySQL GROUP BY query.
+            const totals = { 'Online': 0, 'In-Person': 0, 'Hybrid': 0 };
+            (res.statistics || []).forEach(function (item) {
+              totals[item.mode] = item.total;
+            });
+            $('#onlineCount').text(totals['Online']);
+            $('#inPersonCount').text(totals['In-Person']);
+            $('#hybridCount').text(totals['Hybrid']);
 
             if (rows.length === 0) {
-              $roster.html('<p class="roster-meta">No enrollments yet. Be the first!</p>');
+              $roster.html('<p class="roster-meta">No enrollments match this filter.</p>');
               return;
             }
 
@@ -329,7 +380,7 @@
                   <div>
                     <strong>${escapeHtml(r.full_name)}</strong>
                     <div class="roster-meta">${escapeHtml(r.course)}</div>
-                    <div class="roster-meta">${escapeHtml(r.email)} &middot; ${escapeHtml(r.experience)}</div>
+                    <div class="roster-meta">${escapeHtml(r.experience)} &middot; Starts ${escapeHtml(r.start_date)}</div>
                   </div>
                   <span class="mode-tag">${escapeHtml(r.mode)}</span>
                 </div>
@@ -339,19 +390,26 @@
             $roster.html(html);
           })
           .fail(function () {
+            if (request !== latestRequest) return;
+            $resultCount.text('');
+            $count.text('Count unavailable');
+            $('#onlineCount, #inPersonCount, #hybridCount').text('—');
             $roster.html('<p class="roster-meta">Could not load enrollments.</p>');
           });
       }
+
+      $filter.on('change', loadEnrollments);
 
       $form.on('submit', function (e) {
         e.preventDefault();
         $status.hide();
 
-        const emailVal = $.trim($('#email').val());
-        const nameVal = $.trim($('#full_name').val());
-        const courseVal = $('#course').val();
-
-        if (!nameVal || !emailVal || !courseVal || !$('#start_date').val()) {
+        // Browser validation gives immediate feedback. PHP checks again on the server.
+        if (!$form[0].checkValidity()) {
+          $form[0].reportValidity();
+          return;
+        }
+        if (!$('#full_name').val().trim() || !$('#phone').val().trim()) {
           showStatus('Please complete all required (*) fields.', 'error');
           return;
         }
@@ -367,6 +425,7 @@
           .done(function (res) {
             showStatus(res.message || 'Enrolled successfully!', 'success');
             $form[0].reset();
+            $filter.val('');
             loadEnrollments();
           })
           .fail(function (xhr) {
