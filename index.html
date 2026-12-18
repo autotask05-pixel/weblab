@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Course Enrollment</title>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dfe4ea;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success-bg: #ecfdf5;
+      --success-text: #065f46;
+      --error-bg: #fef2f2;
+      --error-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px;
+    }
+
+    /* Flexbox Top Bar */
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .topbar h1 { font-size: 1.45rem; }
+    .badge {
+      background: #dbeafe;
+      color: var(--primary-dark);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    /* CSS Grid Main Layout */
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 16px;
+    }
+
+    /* CSS Grid Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .full-width { grid-column: 1 / -1; }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.95rem;
+      background: #fff;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* Flexbox Radio Pills */
+    .pill-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-group input { display: none; }
+
+    .pill-group label {
+      margin: 0;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .pill-group input:checked + label {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Flexbox Actions Row */
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    button {
+      padding: 10px 18px;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
+
+    .status-box {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+    .status-box.success { background: var(--success-bg); color: var(--success-text); }
+    .status-box.error { background: var(--error-bg); color: var(--error-text); }
+
+    /* Flexbox Roster List */
+    .roster-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+
+    .roster-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .roster-meta { font-size: 0.85rem; color: var(--muted); }
+    .mode-tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <h1>Course Enrollment Portal</h1>
+    <span class="badge" id="enrollmentCount">0 Enrolled</span>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <h2>Register for a Course</h2>
+      <div id="statusBox" class="status-box"></div>
+
+      <form id="enrollForm" class="form-grid" novalidate>
+        <div>
+          <label for="full_name">Full Name *</label>
+          <input type="text" id="full_name" name="full_name" required placeholder="e.g. Aarav Rao" />
+        </div>
+
+        <div>
+          <label for="email">Email Address *</label>
+          <input type="email" id="email" name="email" required placeholder="you@example.com" />
+        </div>
+
+        <div>
+          <label for="phone">Phone Number *</label>
+          <input type="tel" id="phone" name="phone" required placeholder="+91 98765 43210" />
+        </div>
+
+        <div>
+          <label for="start_date">Preferred Start Date *</label>
+          <input type="date" id="start_date" name="start_date" required />
+        </div>
+
+        <div>
+          <label for="course">Select Course *</label>
+          <select id="course" name="course" required>
+            <option value="">-- Choose a course --</option>
+            <option value="Full-Stack Web Development">Full-Stack Web Development</option>
+            <option value="Computer Networks & Security">Computer Networks &amp; Security</option>
+            <option value="Database Systems & SQL">Database Systems &amp; SQL</option>
+            <option value="Systems Programming in Rust">Systems Programming in Rust</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="experience">Experience Level</label>
+          <select id="experience" name="experience">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+
+        <div class="full-width">
+          <label>Delivery Mode *</label>
+          <div class="pill-group">
+            <input type="radio" id="mode_online" name="mode" value="Online" checked />
+            <label for="mode_online">Online</label>
+
+            <input type="radio" id="mode_person" name="mode" value="In-Person" />
+            <label for="mode_person">In-Person</label>
+
+            <input type="radio" id="mode_hybrid" name="mode" value="Hybrid" />
+            <label for="mode_hybrid">Hybrid</label>
+          </div>
+        </div>
+
+        <div class="full-width">
+          <label for="notes">Additional Notes</label>
+          <textarea id="notes" name="notes" placeholder="Any prerequisites, goals, or questions..."></textarea>
+        </div>
+
+        <div class="full-width actions">
+          <button type="reset" class="btn-ghost">Clear</button>
+          <button type="submit" id="submitBtn" class="btn-primary">Enroll Now</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="card">
+      <h2>Recent Enrollments</h2>
+      <div id="rosterList" class="roster-list">
+        <p class="roster-meta">Loading enrollments...</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    $(function () {
+      const $form = $('#enrollForm');
+      const $status = $('#statusBox');
+      const $btn = $('#submitBtn');
+      const $roster = $('#rosterList');
+      const $count = $('#enrollmentCount');
+
+      function showStatus(msg, type) {
+        $status.removeClass('success error').addClass(type).text(msg).fadeIn(150);
+      }
+
+      function escapeHtml(str) {
+        return $('<div>').text(str || '').html();
+      }
+
+      function loadEnrollments() {
+        $.getJSON('api.php')
+          .done(function (res) {
+            if (!res.ok) return;
+            const rows = res.data || [];
+            $count.text(rows.length + ' Enrolled');
+
+            if (rows.length === 0) {
+              $roster.html('<p class="roster-meta">No enrollments yet. Be the first!</p>');
+              return;
+            }
+
+            const html = rows.map(function (r) {
+              return `
+                <div class="roster-item">
+                  <div>
+                    <strong>${escapeHtml(r.full_name)}</strong>
+                    <div class="roster-meta">${escapeHtml(r.course)}</div>
+                    <div class="roster-meta">${escapeHtml(r.email)} &middot; ${escapeHtml(r.experience)}</div>
+                  </div>
+                  <span class="mode-tag">${escapeHtml(r.mode)}</span>
+                </div>
+              `;
+            }).join('');
+
+            $roster.html(html);
+          })
+          .fail(function () {
+            $roster.html('<p class="roster-meta">Could not load enrollments.</p>');
+          });
+      }
+
+      $form.on('submit', function (e) {
+        e.preventDefault();
+        $status.hide();
+
+        const emailVal = $.trim($('#email').val());
+        const nameVal = $.trim($('#full_name').val());
+        const courseVal = $('#course').val();
+
+        if (!nameVal || !emailVal || !courseVal || !$('#start_date').val()) {
+          showStatus('Please complete all required (*) fields.', 'error');
+          return;
+        }
+
+        $btn.prop('disabled', true).text('Submitting...');
+
+        $.ajax({
+          url: 'api.php',
+          type: 'POST',
+          data: $form.serialize(),
+          dataType: 'json'
+        })
+          .done(function (res) {
+            showStatus(res.message || 'Enrolled successfully!', 'success');
+            $form[0].reset();
+            loadEnrollments();
+          })
+          .fail(function (xhr) {
+            const msg = xhr.responseJSON?.error || 'Submission failed. Please try again.';
+            showStatus(msg, 'error');
+          })
+          .always(function () {
+            $btn.prop('disabled', false).text('Enroll Now');
+          });
+      });
+
+      loadEnrollments();
+    });
+  </script>
+</body>
+</html>
